@@ -149,19 +149,27 @@ const managerConfigStr = JSON.stringify({
 
                 var res = await fetch(fetchUrl);
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                var data = await res.json();
+                var text = await res.text();
+                // 部分公共 API 会在 JSON 前输出 PHP 警告等文本，截取到第一个 JSON 起始符
+                var jsonStart = text.search(/[\[{]/);
+                if (jsonStart < 0) throw new Error('Invalid response');
+                var data = JSON.parse(text.slice(jsonStart));
 
                 if (Array.isArray(data) && data.length > 0) {
-                    state.playlist = data.map(function (item) {
-                        return {
-                            name: item.title || item.name || 'Unknown',
-                            artist: item.author || item.artist || 'Unknown',
-                            url: item.url,
-                            pic: item.pic || item.cover || '',
-                            lrc: item.lrc
-                        };
-                    });
-                    return;
+                    state.playlist = data
+                        .filter(function (item) {
+                            return item && item.url;
+                        })
+                        .map(function (item) {
+                            return {
+                                name: item.title || item.name || 'Unknown',
+                                artist: item.author || item.artist || 'Unknown',
+                                url: item.url,
+                                pic: item.pic || item.cover || '',
+                                lrc: item.lrc
+                            };
+                        });
+                    if (state.playlist.length > 0) return;
                 }
             } catch (e) {
                 console.warn('Meting API failed for ' + baseApi, e);
